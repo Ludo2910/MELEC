@@ -1,0 +1,22 @@
+// ==== MES DISPENSES D'ÉPREUVES : les matières dispensées sortent du planning (frise, séance, positionnement, bulletin, plan de notes) ====
+const DISP_A = [['LV', '🇬🇧', 'Anglais (langue vivante 1)', 'coef. 2'], ['FR', '📖', 'Français', 'coef. 2,5'], ['HG', '🌍', 'Histoire-géographie-EMC', 'coef. 2,5'], ['AE', '🎨', 'Arts appliqués et EPS', 'coef. 1 + 1']];
+const DISP_B = [['MA', '📐', 'Mathématiques', 'coef. 1,5'], ['PC', '🧪', 'Physique-chimie', 'coef. 1,5'], ['PS', '🩺', 'PSE', 'coef. 1'], ['EG', '💼', 'Économie-gestion', 'coef. 1']];
+const dispSet = () => new Set(Object.keys(S.disp || {}).filter(k => S.disp[k]));
+function withoutDisp(fn) { const d = dispSet(); if (!d.size || !POLES.some(p => d.has(p.id))) return fn();
+  const P = POLES.slice(), C = CHAPTERS.slice(); POLES.splice(0, POLES.length, ...P.filter(p => !d.has(p.id))); CHAPTERS.splice(0, CHAPTERS.length, ...C.filter(c => !d.has(c.pole)));
+  try { return fn(); } finally { POLES.splice(0, POLES.length, ...P); CHAPTERS.splice(0, CHAPTERS.length, ...C); } }
+['frSched', 'viewFrise', 'frMini', 'sessBuild', 'sessCard', 'bacCoverage', 'bacWeak', 'bacNext', 'bacPace', 'bulletin', 'placeQs', 'viewPlace', 'wkData', 'viewGoal', 'nextStudy', 'planTasks', 'viewPlan', 'viewHome'].forEach(n => {
+  const f = window[n]; if (typeof f !== 'function') return; window[n] = function (...a) { return withoutDisp(() => f.apply(this, a)); }; if (LV[n.replace(/^view/, '').toLowerCase()] === f) LV[n.replace(/^view/, '').toLowerCase()] = window[n]; });
+function viewDisp(m) { S.disp = S.disp || {}; const d = dispSet();
+  const row = ([id, ic, t, c], warn) => `<label class="dsp"><input type="checkbox" data-d="${id}" ${d.has(id) ? 'checked' : ''}><span class="dic">${ic}</span><span><b>${t}</b><br><span class="small">${c}${warn ? ' · ' + warn : ''}</span></span></label>`;
+  m.innerHTML = `<button class="back" onclick="nav('moi')">‹ Moi</button>${phead('Mes dispenses d\'épreuves', 'Coche les matières dont tu vas demander la dispense : elles sortent de ta frise, de ta séance du jour, du test de positionnement, du bulletin et du plan de notes.')}
+   <div class="card"><p class="small">🎓 Avec ton <b>BTSA</b> et ton <b>bac pro BIT</b>, tu peux demander la dispense de <b>toutes les matières générales</b> (arrêté du 8 novembre 2012 modifié). Il ne te reste alors que le domaine professionnel : E2, E31 et E32.</p><button class="btn" style="width:100%;margin-top:6px" id="dall">✂️ Cocher toutes les matières générales</button></div>
+   <div class="gsec">Grâce à ton BTSA (ou ton bac pro)</div><div class="card">${DISP_A.map(x => row(x)).join('')}</div>
+   <div class="gsec">Grâce à ton bac pro BIT</div><div class="card">${DISP_B.map(x => row(x, x[0] === 'MA' || x[0] === 'PS' ? 'tout bac pro y donne droit' : 'ton bac pro BIT comportait cette épreuve')).join('')}</div>
+   <div class="card"><b>📌 À savoir</b><ul class="small" style="margin:6px 0 0;padding-left:18px"><li>Une dispense ne se fait pas toute seule : tu la <b>demandes à l'inscription</b>, avec la copie de ton diplôme.</li><li>Les matières dispensées ne sont pas notées : ta moyenne se calcule sur les autres, et le domaine pro (E2, E31, E32) pèse encore plus.</li><li>Les cours restent disponibles dans Apprendre si tu veux y jeter un œil.</li><li>Le chef-d'œuvre suit ses propres règles : vérifie avec ton établissement.</li></ul></div>
+   <p class="gnote">${d.size ? `✅ ${d.size} matière(s) retirée(s) de ton planning.` : 'Aucune dispense pour l\'instant.'}</p>`;
+  if ($('#dall')) $('#dall').onclick = () => { DISP_A.concat(DISP_B).forEach(([id]) => S.disp[id] = true); if (S.plan) S.plan.sess = null; save(); toast('✂️ Toutes les matières générales sont retirées du planning'); viewDisp(m); };
+  m.querySelectorAll('[data-d]').forEach(c => c.onchange = () => { S.disp[c.dataset.d] = c.checked; if (S.plan) S.plan.sess = null; save(); toast(c.checked ? '✂️ Retirée de ton planning' : '↩️ Remise dans ton planning'); viewDisp(m); }); }
+const _vMoiDisp = viewMoi; viewMoi = function (m) { _vMoiDisp(m); const h = m.querySelector('.hstats'); const n = dispSet().size;
+  const html = glist('Mon examen', [gi('✂️', 'p', 'Mes dispenses d\'épreuves', n ? `${n} matière(s) dispensée(s), retirée(s) du planning` : 'Tu as un diplôme ? Retire les matières dispensées', "nav('disp')")]); h ? h.insertAdjacentHTML('afterend', html) : m.insertAdjacentHTML('beforeend', html); };
+LV.moi = viewMoi; Object.assign(LV, { disp: viewDisp }); TABOF.disp = 'moi';
